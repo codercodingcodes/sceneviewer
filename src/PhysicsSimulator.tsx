@@ -1,4 +1,11 @@
-import { Suspense, useMemo, useState, type CSSProperties } from 'react'
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Environment, OrbitControls } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
@@ -10,33 +17,42 @@ type DemoId = 'dominoes' | 'ascii'
 type Demo = {
   id: DemoId
   title: string
-  description: string
   accent: string
   camera: { position: [number, number, number]; fov: number }
-  tip: string
   kind: 'physics' | 'shader'
 }
+
+const CELL_MIN = 4
+const CELL_MAX = 48
 
 const demos: Demo[] = [
   {
     id: 'dominoes',
     title: 'Dominoes',
-    description: 'Tip the chain and watch the cascade.',
     accent: '#f72585',
     camera: { position: [0, 6, 12], fov: 40 },
-    tip: 'Gently nudge the starter ball into the first tile',
     kind: 'physics',
   },
   {
     id: 'ascii',
     title: 'ASCII Shader',
-    description: 'A torus knot rendered through an ASCII post-process shader.',
     accent: '#4ade80',
     camera: { position: [0, 1.5, 7], fov: 42 },
-    tip: 'Orbit to explore · tweak cell size for denser glyphs',
     kind: 'shader',
   },
 ]
+
+function clampCellSize(value: number) {
+  return Math.min(CELL_MAX, Math.max(CELL_MIN, Math.round(value)))
+}
+
+function SceneReady({ onReady }: { onReady: () => void }) {
+  useEffect(() => {
+    const id = requestAnimationFrame(() => onReady())
+    return () => cancelAnimationFrame(id)
+  }, [onReady])
+  return null
+}
 
 export function PhysicsSimulator() {
   const [activeId, setActiveId] = useState<DemoId>('ascii')
@@ -45,7 +61,9 @@ export function PhysicsSimulator() {
   const [impulse, setImpulse] = useState(8)
   const [resetKey, setResetKey] = useState(0)
   const [cellSize, setCellSize] = useState(12)
+  const [cellInput, setCellInput] = useState('12')
   const [invert, setInvert] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   const demo = useMemo(
     () => demos.find((d) => d.id === activeId) ?? demos[0],
@@ -53,14 +71,28 @@ export function PhysicsSimulator() {
   )
   const isPhysics = demo.kind === 'physics'
 
+  const handleReady = useCallback(() => setLoading(false), [])
+
   const switchDemo = (id: DemoId) => {
+    setLoading(true)
     setActiveId(id)
     setResetKey((k) => k + 1)
     setPaused(false)
   }
 
+  const commitCellSize = (raw: string) => {
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed)) {
+      setCellInput(String(cellSize))
+      return
+    }
+    const next = clampCellSize(parsed)
+    setCellSize(next)
+    setCellInput(String(next))
+  }
+
   return (
-    <div className="viewer">
+    <div className="viewer" style={{ '--accent': demo.accent } as CSSProperties}>
       <Canvas
         key={activeId}
         shadows
@@ -69,6 +101,7 @@ export function PhysicsSimulator() {
         gl={{ antialias: true }}
       >
         <Suspense fallback={null}>
+          <SceneReady key={`${activeId}-${resetKey}`} onReady={handleReady} />
           {isPhysics ? (
             <Physics gravity={[0, -gravity, 0]} paused={paused} key={resetKey}>
               {activeId === 'dominoes' && (
@@ -89,12 +122,19 @@ export function PhysicsSimulator() {
         </Suspense>
       </Canvas>
 
-      <aside className="panel" style={{ '--accent': demo.accent } as CSSProperties}>
+      {loading && (
+        <div className="loading-screen" aria-live="polite" aria-busy="true">
+          <div className="loading-inner">
+            <span className="loading-glyph">#</span>
+            <p>Loading scene</p>
+          </div>
+        </div>
+      )}
+
+      <aside className="panel">
         <header className="panel-header">
           <p className="eyebrow">{isPhysics ? 'Physics Lab' : 'Shader Lab'}</p>
           <h1>{demo.title}</h1>
-          <p className="desc">{demo.description}</p>
-          <p className="tip">{demo.tip}</p>
         </header>
 
         <nav className="scene-list" aria-label="Demos">
@@ -142,14 +182,24 @@ export function PhysicsSimulator() {
           ) : (
             <>
               <label className="control">
-                <span>Cell size {cellSize}</span>
+                <span>
+                  Cell size ({CELL_MIN}–{CELL_MAX})
+                </span>
                 <input
-                  type="range"
-                  min={4}
-                  max={24}
+                  className="number-input"
+                  type="number"
+                  min={CELL_MIN}
+                  max={CELL_MAX}
                   step={1}
-                  value={cellSize}
-                  onChange={(e) => setCellSize(Number(e.target.value))}
+                  value={cellInput}
+                  onChange={(e) => setCellInput(e.target.value)}
+                  onBlur={() => commitCellSize(cellInput)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      commitCellSize(cellInput)
+                      ;(e.target as HTMLInputElement).blur()
+                    }
+                  }}
                 />
               </label>
 
@@ -177,7 +227,10 @@ export function PhysicsSimulator() {
               <button
                 type="button"
                 className="nav-btn"
-                onClick={() => setResetKey((k) => k + 1)}
+                onClick={() => {
+                  setLoading(true)
+                  setResetKey((k) => k + 1)
+                }}
               >
                 Reset
               </button>
@@ -188,6 +241,7 @@ export function PhysicsSimulator() {
               className="nav-btn"
               onClick={() => {
                 setCellSize(12)
+                setCellInput('12')
                 setInvert(false)
               }}
             >
