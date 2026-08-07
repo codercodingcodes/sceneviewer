@@ -11,15 +11,16 @@ import { Environment, OrbitControls } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
 import { Dominoes } from './physics/Dominoes'
 import { AsciiScene } from './scenes/AsciiScene'
+import { FbxScene } from './scenes/FbxScene'
 
-type DemoId = 'dominoes' | 'ascii'
+type DemoId = 'dominoes' | 'ascii' | 'fbx'
 
 type Demo = {
   id: DemoId
   title: string
   accent: string
   camera: { position: [number, number, number]; fov: number }
-  kind: 'physics' | 'shader'
+  kind: 'physics' | 'shader' | 'model'
 }
 
 const CELL_MIN = 5
@@ -40,6 +41,13 @@ const demos: Demo[] = [
     camera: { position: [0, 1.5, 7], fov: 42 },
     kind: 'shader',
   },
+  {
+    id: 'fbx',
+    title: 'FBX Dance',
+    accent: '#60a5fa',
+    camera: { position: [0, 1.4, 3.2], fov: 40 },
+    kind: 'model',
+  },
 ]
 
 function clampCellSize(value: number) {
@@ -54,6 +62,12 @@ function SceneReady({ onReady }: { onReady: () => void }) {
   return null
 }
 
+function eyebrowFor(kind: Demo['kind']) {
+  if (kind === 'physics') return 'Physics Lab'
+  if (kind === 'shader') return 'Shader Lab'
+  return 'Animation Lab'
+}
+
 export function PhysicsSimulator() {
   const [activeId, setActiveId] = useState<DemoId>('ascii')
   const [gravity, setGravity] = useState(9.81)
@@ -63,13 +77,13 @@ export function PhysicsSimulator() {
   const [cellSize, setCellSize] = useState(12)
   const [cellInput, setCellInput] = useState('12')
   const [invert, setInvert] = useState(false)
+  const [animPlaying, setAnimPlaying] = useState(true)
   const [loading, setLoading] = useState(true)
 
   const demo = useMemo(
     () => demos.find((d) => d.id === activeId) ?? demos[0],
     [activeId],
   )
-  const isPhysics = demo.kind === 'physics'
 
   const handleReady = useCallback(() => setLoading(false), [])
 
@@ -78,6 +92,7 @@ export function PhysicsSimulator() {
     setActiveId(id)
     setResetKey((k) => k + 1)
     setPaused(false)
+    setAnimPlaying(true)
   }
 
   const commitCellSize = (raw: string) => {
@@ -102,22 +117,29 @@ export function PhysicsSimulator() {
       >
         <Suspense fallback={null}>
           <SceneReady key={`${activeId}-${resetKey}`} onReady={handleReady} />
-          {isPhysics ? (
+          {demo.kind === 'physics' && (
             <Physics gravity={[0, -gravity, 0]} paused={paused} key={resetKey}>
               {activeId === 'dominoes' && (
                 <Dominoes impulseStrength={impulse} resetKey={resetKey} />
               )}
             </Physics>
-          ) : (
+          )}
+          {demo.kind === 'shader' && (
             <AsciiScene cellSize={cellSize} invert={invert} />
           )}
-          {isPhysics && <Environment preset="warehouse" />}
+          {demo.kind === 'model' && (
+            <FbxScene key={resetKey} playing={animPlaying} />
+          )}
+          {(demo.kind === 'physics' || demo.kind === 'model') && (
+            <Environment preset="warehouse" />
+          )}
           <OrbitControls
             makeDefault
             enablePan
-            minDistance={3}
+            minDistance={1.5}
             maxDistance={28}
             maxPolarAngle={Math.PI / 2.05}
+            target={demo.kind === 'model' ? [0, 0.9, 0] : [0, 0, 0]}
           />
         </Suspense>
       </Canvas>
@@ -133,7 +155,7 @@ export function PhysicsSimulator() {
 
       <aside className="panel">
         <header className="panel-header">
-          <p className="eyebrow">{isPhysics ? 'Physics Lab' : 'Shader Lab'}</p>
+          <p className="eyebrow">{eyebrowFor(demo.kind)}</p>
           <h1>{demo.title}</h1>
         </header>
 
@@ -153,7 +175,7 @@ export function PhysicsSimulator() {
         </nav>
 
         <div className="controls">
-          {isPhysics ? (
+          {demo.kind === 'physics' && (
             <>
               <label className="control">
                 <span>Gravity {gravity.toFixed(1)}</span>
@@ -179,7 +201,9 @@ export function PhysicsSimulator() {
                 />
               </label>
             </>
-          ) : (
+          )}
+
+          {demo.kind === 'shader' && (
             <>
               <label className="control">
                 <span>
@@ -212,10 +236,14 @@ export function PhysicsSimulator() {
               </button>
             </>
           )}
+
+          {demo.kind === 'model' && (
+            <p className="control-hint">Playing: silly-dancing.fbx</p>
+          )}
         </div>
 
         <footer className="panel-footer">
-          {isPhysics ? (
+          {demo.kind === 'physics' && (
             <>
               <button
                 type="button"
@@ -235,7 +263,9 @@ export function PhysicsSimulator() {
                 Reset
               </button>
             </>
-          ) : (
+          )}
+
+          {demo.kind === 'shader' && (
             <button
               type="button"
               className="nav-btn"
@@ -247,6 +277,29 @@ export function PhysicsSimulator() {
             >
               Reset shader
             </button>
+          )}
+
+          {demo.kind === 'model' && (
+            <>
+              <button
+                type="button"
+                className="nav-btn"
+                onClick={() => setAnimPlaying((p) => !p)}
+              >
+                {animPlaying ? 'Pause' : 'Play'}
+              </button>
+              <button
+                type="button"
+                className="nav-btn"
+                onClick={() => {
+                  setLoading(true)
+                  setAnimPlaying(true)
+                  setResetKey((k) => k + 1)
+                }}
+              >
+                Reload
+              </button>
+            </>
           )}
         </footer>
       </aside>

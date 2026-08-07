@@ -185,6 +185,12 @@ body {
   color: var(--muted);
 }
 
+.control-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .control input[type='range'] {
   width: 100%;
   accent-color: var(--accent, #4cc9f0);
