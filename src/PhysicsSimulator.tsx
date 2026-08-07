@@ -22,7 +22,7 @@ type Demo = {
   kind: 'physics' | 'shader'
 }
 
-const CELL_MIN = 4
+const CELL_MIN = 5
 const CELL_MAX = 48
 
 const demos: Demo[] = [
