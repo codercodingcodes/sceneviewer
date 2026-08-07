@@ -79,6 +79,7 @@ export function PhysicsSimulator() {
   const [invert, setInvert] = useState(false)
   const [animPlaying, setAnimPlaying] = useState(true)
   const [loading, setLoading] = useState(true)
+  const [panelOpen, setPanelOpen] = useState(true)
 
   const demo = useMemo(
     () => demos.find((d) => d.id === activeId) ?? demos[0],
@@ -153,10 +154,35 @@ export function PhysicsSimulator() {
         </div>
       )}
 
-      <aside className="panel">
+      {!panelOpen && (
+        <button
+          type="button"
+          className="panel-toggle"
+          onClick={() => setPanelOpen(true)}
+          aria-label="Open controls"
+          title="Open controls"
+        >
+          ☰
+        </button>
+      )}
+
+      <aside className={`panel${panelOpen ? '' : ' collapsed'}`} aria-hidden={!panelOpen}>
         <header className="panel-header">
-          <p className="eyebrow">{eyebrowFor(demo.kind)}</p>
-          <h1>{demo.title}</h1>
+          <div className="panel-header-row">
+            <div>
+              <p className="eyebrow">{eyebrowFor(demo.kind)}</p>
+              <h1>{demo.title}</h1>
+            </div>
+            <button
+              type="button"
+              className="panel-collapse"
+              onClick={() => setPanelOpen(false)}
+              aria-label="Collapse controls"
+              title="Collapse"
+            >
+              ×
+            </button>
+          </div>
         </header>
 
         <nav className="scene-list" aria-label="Demos">
